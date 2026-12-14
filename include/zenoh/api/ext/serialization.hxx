@@ -51,6 +51,7 @@ class Serializer : public Owned<::ze_owned_serializer_t> {
     /// @name Methods
 
     /// @brief Serialize specified value and append it to the underlying `Bytes`.
+    /// Each value must encode to at least one byte. Empty tuples are unsupported.
     /// @param value value to serialize.
     /// @param err if not null, the result code will be written to this location, otherwise ZException exception
     /// will be thrown in case of error.
@@ -91,6 +92,7 @@ class Deserializer : public Copyable<::ze_deserializer_t> {
     /// @name Methods
 
     /// @brief Deserialize next portion of data into specified type.
+    /// Each value must consume at least one byte. Empty tuples are unsupported.
     /// @param err if not null, the result code will be written to this location, otherwise ZException exception
     /// will be thrown in case of error.
     /// @return deserialized value.
@@ -99,7 +101,7 @@ class Deserializer : public Copyable<::ze_deserializer_t> {
 
     /// @brief Read a sequence length without allocating or deserializing its elements.
     /// The elements can then be read individually with deserialize(), after checking an application-defined limit.
-    /// This reads only the length prefix and does not check that all elements are present.
+    /// The count must fit in the remaining bytes. Each element must still be checked when reading it.
     /// @param err if not null, the result code will be written to this location, otherwise ZException exception
     /// will be thrown in case of error (or the process will abort if exceptions are disabled).
     /// @return The sequence length, or zero on failure when err is provided. Check err to distinguish failure
@@ -107,6 +109,12 @@ class Deserializer : public Copyable<::ze_deserializer_t> {
     size_t deserialize_sequence_length(zenoh::ZResult* err = nullptr) {
         size_t length = 0;
         auto result = ::ze_deserializer_deserialize_sequence_length(interop::as_copyable_c_ptr(*this), &length);
+#if defined(ZENOHCXX_ZENOHPICO)
+        // Pico reads only the prefix. Check the count before a container reserves storage.
+        if (result == Z_OK && length > ::z_bytes_reader_remaining(&this->_0._reader)) {
+            result = Z_EDESERIALIZE;
+        }
+#endif
         __ZENOH_RESULT_CHECK(result, err, "Deserialization failure:: Failed to read sequence length");
         return result == Z_OK ? length : 0;
     }
@@ -189,13 +197,9 @@ inline bool __zenoh_serialize_with_serializer(zenoh::ext::Serializer& serializer
 template <class... Types>
 bool __zenoh_serialize_with_serializer(zenoh::ext::Serializer& serializer, const std::tuple<Types...>& value,
                                        ZResult* err) {
+    static_assert(sizeof...(Types) > 0, "Empty tuples have no Zenoh encoding");
     return std::apply(
-        [&serializer, err](const auto&... v) {
-            bool res = true;
-            res = res && (serialize_with_serializer(serializer, v, err) && ...);
-            return res;
-        },
-        value);
+        [&serializer, err](const auto&... v) { return (serialize_with_serializer(serializer, v, err) && ...); }, value);
 }
 
 template <class X, class Y>
@@ -297,24 +301,33 @@ __ZENOH_DESERIALIZE_ARITHMETIC(bool, bool)
 #undef __ZENOH_DESERIALIZE_ARITHMETIC
 inline bool __zenoh_deserialize_with_deserializer(zenoh::ext::Deserializer& deserializer, std::string& value,
                                                   zenoh::ZResult* err) {
+#if defined(ZENOHCXX_ZENOHPICO)
+    // Pico's string decoder allocates from the prefix before checking the payload.
+    const size_t len = deserializer.deserialize_sequence_length(err);
+    if (err != nullptr && *err != Z_OK) return false;
+    value.resize(len);
+    auto* reader = &interop::as_copyable_c_ptr(deserializer)->_reader;
+    if (::z_bytes_reader_read(reader, reinterpret_cast<uint8_t*>(value.data()), len) != len) {
+        __ZENOH_RESULT_CHECK(Z_EDESERIALIZE, err, "Deserialization failure");
+        return false;
+    }
+#else
     z_owned_string_t s;
     __ZENOH_RESULT_CHECK(::ze_deserializer_deserialize_string(interop::as_copyable_c_ptr(deserializer), &s), err,
                          "Deserialization failure");
+    if (err != nullptr && *err != Z_OK) return false;
     value = std::string(::z_string_data(::z_loan(s)), ::z_string_len(::z_loan(s)));
     ::z_drop(::z_move(s));
-    return err == nullptr || *err == Z_OK;
+#endif
+    return true;
 }
 
 template <class... Types>
 bool __zenoh_deserialize_with_deserializer(zenoh::ext::Deserializer& deserializer, std::tuple<Types...>& t,
                                            zenoh::ZResult* err) {
+    static_assert(sizeof...(Types) > 0, "Empty tuples have no Zenoh encoding");
     return std::apply(
-        [&deserializer, err](auto&... v) {
-            bool res = true;
-            res = res && (deserialize_with_deserializer(deserializer, v, err) && ...);
-            return res;
-        },
-        t);
+        [&deserializer, err](auto&... v) { return (deserialize_with_deserializer(deserializer, v, err) && ...); }, t);
 }
 
 template <class X, class Y>
