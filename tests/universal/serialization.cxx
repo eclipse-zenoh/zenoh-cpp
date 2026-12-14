@@ -43,6 +43,7 @@ void serialize_primitive() {
 }
 
 void serialize_tuple() {
+    assert(zenoh_test_serialization(std::make_tuple(uint8_t(42))));
     std::tuple<double, std::string, uint8_t> t = {0.5, "test", 1};
     assert(zenoh_test_serialization(t));
 
@@ -51,6 +52,9 @@ void serialize_tuple() {
 }
 
 void serialize_container() {
+    // Each empty value still contributes its one-byte length prefix.
+    assert(zenoh_test_serialization(std::vector<std::string>{"", ""}));
+    assert(zenoh_test_serialization(std::vector<std::array<uint8_t, 0>>(2)));
     assert(zenoh_test_serialization<std::string>("abcdefg"));
     assert(zenoh_test_serialization<std::vector<float>>({0.1f, 0.2f, -0.5f, 1000.578f}));
     assert(zenoh_test_serialization<std::unordered_set<int32_t>>({1, 2, 3, -5, 10000, -999999999}));
@@ -118,18 +122,25 @@ void deserialize_sequence_length_test() {
     assert(err == Z_OK);
     assert(empty_deserializer.is_done());
 
-    // A length-only prefix advertising 1,048,576 elements can be read and rejected
-    // against a limit before allocating a container or attempting to read any elements.
-    Bytes length_only(std::vector<uint8_t>{0x80, 0x80, 0x40});
-    ext::Deserializer bounded_deserializer(length_only);
-    const auto length = bounded_deserializer.deserialize_sequence_length();
-    assert(length == 1048576);
-    assert(bounded_deserializer.is_done());
+    // Reject the count before reserving space or consuming the only item.
+    Bytes partial(std::vector<uint8_t>{2, 42});
+    ext::Deserializer reader(partial);
+    auto result = reader.deserialize<std::vector<uint8_t>>(&err);
+    assert(err == Z_EDESERIALIZE);
+    assert(result.empty());
+    assert(reader.deserialize<uint8_t>() == 42);
+
+    ext::Deserializer string_reader(partial);
+    auto str = string_reader.deserialize<std::string>(&err);
+    assert(err == Z_EDESERIALIZE);
+    assert(str.empty());
+    assert(string_reader.deserialize<uint8_t>() == 42);
 }
 
 void deserialize_sequence_length_error_test() {
-    // Missing and truncated length prefixes fail in both error-reporting modes.
-    for (const auto& wire : {std::vector<uint8_t>{}, std::vector<uint8_t>{0x81}}) {
+    // Reject missing and truncated prefixes and a count of 1,048,576 with no items.
+    for (const auto& wire :
+         {std::vector<uint8_t>{}, std::vector<uint8_t>{0x81}, std::vector<uint8_t>{0x80, 0x80, 0x40}}) {
         Bytes bytes(wire);
         ext::Deserializer deserializer(bytes);
         ZResult err = Z_OK;
