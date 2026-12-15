@@ -1311,7 +1311,7 @@ class Session : public Owned<::z_owned_session_t> {
     /// @param err if not null, the result code will be written to this location, otherwise ZException exception will be
     /// thrown in case of error.
     /// @note Zenoh-pico with Z_FEATURE_ADMIN_SPACE enabled only.
-    void start_admin_space(ZResult* err = nullptr) const {
+    void start_admin_space(ZResult* err = nullptr) {
         __ZENOH_RESULT_CHECK(::zp_start_admin_space(interop::as_loaned_c_ptr(*this)), err,
                              "Failed to start admin space");
     }
@@ -1320,7 +1320,7 @@ class Session : public Owned<::z_owned_session_t> {
     /// @param err if not null, the result code will be written to this location, otherwise ZException exception will be
     /// thrown in case of error.
     /// @note Zenoh-pico with Z_FEATURE_ADMIN_SPACE enabled only.
-    void stop_admin_space(ZResult* err = nullptr) const {
+    void stop_admin_space(ZResult* err = nullptr) {
         __ZENOH_RESULT_CHECK(::zp_stop_admin_space(interop::as_loaned_c_ptr(*this)), err, "Failed to stop admin space");
     }
 #endif
