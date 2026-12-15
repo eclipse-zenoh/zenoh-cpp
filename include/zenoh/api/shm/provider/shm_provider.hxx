@@ -34,13 +34,13 @@ class ShmProviderAsyncInterface {
     virtual void on_result(BufLayoutAllocResult&& result) = 0;
 
     static void drop(void* context) {
-        auto interface = static_cast<ShmProviderAsyncInterface*>(context);
-        delete interface;
+        auto async_interface = static_cast<ShmProviderAsyncInterface*>(context);
+        delete async_interface;
     }
 
     static void result(void* context, struct z_buf_layout_alloc_result_t* result) {
-        auto interface = static_cast<ShmProviderAsyncInterface*>(context);
-        interface->on_result(Converters::from(*result));
+        auto async_interface = static_cast<ShmProviderAsyncInterface*>(context);
+        async_interface->on_result(Converters::from(*result));
     }
 
    public:

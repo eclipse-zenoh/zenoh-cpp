@@ -36,13 +36,13 @@ struct PrecomputedLayoutAsyncInterface {
 namespace shm::provider::closures {
 extern "C" {
 inline void _z_precomputed_layout_async_interface_result_fn(void* context, struct z_buf_alloc_result_t* result) {
-    auto interface = static_cast<PrecomputedLayoutAsyncInterface*>(context);
-    interface->on_result(Converters::from(*result));
+    auto async_interface = static_cast<PrecomputedLayoutAsyncInterface*>(context);
+    async_interface->on_result(Converters::from(*result));
 }
 
 inline void _z_precomputed_layout_async_interface_drop_fn(void* context) {
-    auto interface = static_cast<PrecomputedLayoutAsyncInterface*>(context);
-    delete interface;
+    auto async_interface = static_cast<PrecomputedLayoutAsyncInterface*>(context);
+    delete async_interface;
 }
 }
 }  // namespace shm::provider::closures
