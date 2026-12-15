@@ -30,7 +30,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// @brief Create a default configuration.
     /// @param err if not null, the result code will be written to this location, otherwise ZException exception will be
     /// thrown in case of error.
-    static Config create_default(ZResult* err = nullptr) {
+    [[nodiscard]] static Config create_default(ZResult* err = nullptr) {
         Config c(zenoh::detail::null_object);
         __ZENOH_RESULT_CHECK(::z_config_default(&c._0), err, std::string("Failed to create default configuration"));
         return c;
@@ -45,7 +45,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// thrown in case of error.
     /// @return the ``Config`` object.
     /// @note Zenoh-c only.
-    static Config from_file(const std::string& path, ZResult* err = nullptr) {
+    [[nodiscard]] static Config from_file(const std::string& path, ZResult* err = nullptr) {
         Config c(zenoh::detail::null_object);
         __ZENOH_RESULT_CHECK(::zc_config_from_file(&c._0, path.data()), err,
                              std::string("Failed to create config from: ").append(path));
@@ -58,7 +58,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// thrown in case of error.
     /// @return the ``Config`` object.
     /// @note Zenoh-c only.
-    static Config from_str(const std::string& s, ZResult* err = nullptr) {
+    [[nodiscard]] static Config from_str(const std::string& s, ZResult* err = nullptr) {
         Config c(zenoh::detail::null_object);
         __ZENOH_RESULT_CHECK(::zc_config_from_str(&c._0, s.data()), err,
                              std::string("Failed to create config from: ").append(s));
@@ -70,7 +70,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// thrown in case of error.
     /// @return the ``Config`` object.
     /// @note Zenoh-c only.
-    static Config from_env(ZResult* err = nullptr) {
+    [[nodiscard]] static Config from_env(ZResult* err = nullptr) {
         Config c(zenoh::detail::null_object);
         __ZENOH_RESULT_CHECK(::zc_config_from_env(&c._0), err, "Failed to create config from environment variable");
         return c;
@@ -86,7 +86,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// thrown in case of error.
     /// @return value of the config parameter in JSON format.
     /// @note Zenoh-c only.
-    std::string get(std::string_view key, ZResult* err = nullptr) const {
+    [[nodiscard]] std::string get(std::string_view key, ZResult* err = nullptr) const {
         ::z_owned_string_t s;
         __ZENOH_RESULT_CHECK(::zc_config_get_from_substr(interop::as_loaned_c_ptr(*this), key.data(), key.size(), &s),
                              err, std::string("Failed to get config value for the key: ").append(key));
@@ -98,7 +98,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// @brief Get the whole config as a JSON string.
     /// @return string with config in json format.
     /// @note Zenoh-c only.
-    std::string to_string() const {
+    [[nodiscard]] std::string to_string() const {
         ::z_owned_string_t s;
         ::zc_config_to_string(interop::as_loaned_c_ptr(*this), &s);
         std::string out = std::string(::z_string_data(::z_loan(s)), ::z_string_len(::z_loan(s)));
@@ -129,7 +129,7 @@ class Config : public Owned<::z_owned_config_t> {
     /// thrown in case of error.
     /// @return pointer to the null-terminated string value of the config parameter.
     /// @note Zenoh-pico only.
-    const char* get(uint8_t key, ZResult* err = nullptr) const {
+    [[nodiscard]] const char* get(uint8_t key, ZResult* err = nullptr) const {
         const char* c = ::zp_config_get(interop::as_loaned_c_ptr(*this), key);
         __ZENOH_RESULT_CHECK((c == nullptr ? -1 : Z_OK), err,
                              std::string("Failed to get config value for the key: ").append(std::to_string(key)));
