@@ -42,7 +42,7 @@ To install [zenoh-cpp] do the following steps:
 
    By default it is expected that you have [zenoh-c] installed. If you want to install for [zenoh-pico] backend or for both (or to not specify any backend), please set `ZENOHCXX_ZENOHC` or `ZENOHCXX_ZENOHPICO` Cmake variables to`ON` or `OFF` accordingly. Notice that at least one of the backends is required for using the library and/or building tests and examples.
 
-   Use option `CMAKE_INSTALL_PREFIX` for specifying installation location. Without this parameter installation is performed to default system location `/usr/local` which requires root privileges.
+   Use option `CMAKE_INSTALL_PREFIX` for specifying installation location. Without this parameter installation is performed to default system location `/usr/local` which requires root privileges. If [zenoh-c] or [zenoh-pico] was installed into a non-system location (such as `~/.local`), also pass `-DCMAKE_PREFIX_PATH=~/.local` so CMake can locate the dependency.
 
     ```bash
     mkdir build && cd build
