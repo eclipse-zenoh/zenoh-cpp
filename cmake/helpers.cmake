@@ -94,6 +94,9 @@ endfunction()
 # Copy necessary dlls to target runtime directory
 #
 function(copy_dlls target)
+    if(NOT WIN32 OR CMAKE_VERSION VERSION_LESS "3.21")
+        return()
+    endif()
     set(have_runtime_dlls $<BOOL:$<TARGET_RUNTIME_DLLS:${target}>>)
     set(command
         ${CMAKE_COMMAND} -E copy_if_different
